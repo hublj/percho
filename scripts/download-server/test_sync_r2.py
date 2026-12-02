@@ -68,7 +68,7 @@ class R2Tests(unittest.TestCase):
             assets.append({"name": name, "size": len(content),
                            "digest": "sha256:" + hashlib.sha256(content).hexdigest()})
         manifest = {"tag": tag, "published_at": f"2026-11-{index + 1:02}T00:00:00Z",
-                    "github_url": f"https://github.com/Jaxton07/percho/releases/tag/{tag}", "assets": assets}
+                    "github_url": f"https://github.com/hublj/percho/releases/tag/{tag}", "assets": assets}
         (directory / "release.json").write_text(json.dumps(manifest))
         return directory
 

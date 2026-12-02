@@ -10,7 +10,7 @@ import shutil
 import tempfile
 import urllib.request
 
-REPO = "Jaxton07/percho"
+REPO = "hublj/percho"
 FILES = (
     "percho-mac-arm64.dmg",
     "percho-mac-x64.dmg",

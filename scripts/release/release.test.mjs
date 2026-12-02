@@ -44,7 +44,7 @@ async function runtimes(directory, plan = release) {
 			node: nodePolicy.node,
 			bytes: bytes.length,
 			sha256: hash(bytes),
-			url: `https://github.com/Jaxton07/percho/releases/download/${plan.tag}/${asset}`,
+			url: `https://github.com/hublj/percho/releases/download/${plan.tag}/${asset}`,
 		});
 	}
 }

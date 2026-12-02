@@ -23,7 +23,7 @@ class MirrorTests(unittest.TestCase):
         content = self.source.read_bytes()
         self.release = {
             "tag_name": "v1.0.0", "draft": False, "prerelease": False,
-            "published_at": "2026-11-01T00:00:00Z", "html_url": "https://github.com/Jaxton07/percho/releases/tag/v1.0.0",
+            "published_at": "2026-11-01T00:00:00Z", "html_url": "https://github.com/hublj/percho/releases/tag/v1.0.0",
             "assets": [{"name": name, "size": len(content),
                         "digest": "sha256:" + hashlib.sha256(content).hexdigest(),
                         "browser_download_url": self.source.as_uri()} for name in FILES],

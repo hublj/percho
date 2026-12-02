@@ -42,7 +42,7 @@ S3 endpoint 和桶名在 `download-mirror.yml` 中配置。
 python3 -m pip install -r scripts/download-server/requirements.txt
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/download-server -p 'test_*.py'
 # 配置好凭据并合并工作流后，手动触发一次完整同步
-gh workflow run download-mirror.yml --repo Jaxton07/percho
+gh workflow run download-mirror.yml --repo hublj/percho
 curl -f https://download.percho.org/latest/release.json
 ```
 

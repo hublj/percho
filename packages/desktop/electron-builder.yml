@@ -1,4 +1,4 @@
-appId: io.github.jaxton07.percho
+appId: io.github.hublj.percho
 productName: Percho
 extraMetadata:
   releaseChannel: stable
@@ -80,5 +80,5 @@ nsis:
   allowToChangeInstallationDirectory: true
 publish:
   provider: github
-  owner: Jaxton07
+  owner: hublj
   repo: percho

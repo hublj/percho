@@ -20,11 +20,11 @@ gh auth status
 git status --short
 git fetch origin main --tags
 release_sha=$(git rev-parse origin/main)
-previous_tag=$(gh api repos/Jaxton07/percho/releases/latest --jq .tag_name)
+previous_tag=$(gh api repos/hublj/percho/releases/latest --jq .tag_name)
 gh run list --workflow ci.yml --branch main --commit "$release_sha" --limit 1
 git log --oneline "${previous_tag}..${release_sha}"
 git ls-remote --tags origin "refs/tags/${release_tag}"
-gh api --paginate repos/Jaxton07/percho/releases --jq ".[] | select(.tag_name == \"${release_tag}\") | {id, tag_name, draft, target_commitish}"
+gh api --paginate repos/hublj/percho/releases --jq ".[] | select(.tag_name == \"${release_tag}\") | {id, tag_name, draft, target_commitish}"
 ```
 
 查重包含草稿；已有标签或发行先按恢复表处理，认证或网络失败不能当作“不存在”。将版本、标签、完整源码 SHA、上个正式版及操作模式记入 `$release_dir/context.json`，后续追加草稿 ID、运行 ID。始终使用锁定的 SHA，不随 main 前进或当前分支 HEAD 改变；只在阶段切换和恢复时刷新状态。
@@ -40,16 +40,16 @@ gh api --paginate repos/Jaxton07/percho/releases --jq ".[] | select(.tag_name ==
 正式版末尾模板如下，替换两个标签占位符（含 `v`）。文件名以 [artifactNames](../scripts/release/plan.mjs) 为准；Beta/RC 按该函数使用内测前缀，不照搬正式版文件名。ARM64 SSH 运行包不是 Linux 桌面安装包。
 
 ```markdown
-**Full Changelog:** https://github.com/Jaxton07/percho/compare/{{previous_tag}}...{{release_tag}}
+**Full Changelog:** https://github.com/hublj/percho/compare/{{previous_tag}}...{{release_tag}}
 
 ## Quick Downloads
 
 | Platform | Download |
 | --- | --- |
-| macOS (Apple Silicon) | [DMG](https://github.com/Jaxton07/percho/releases/download/{{release_tag}}/percho-mac-arm64.dmg) |
-| macOS (Intel) | [DMG](https://github.com/Jaxton07/percho/releases/download/{{release_tag}}/percho-mac-x64.dmg) |
-| Windows (x64) | [Installer](https://github.com/Jaxton07/percho/releases/download/{{release_tag}}/percho-windows-x64.exe) · [ZIP](https://github.com/Jaxton07/percho/releases/download/{{release_tag}}/percho-windows-x64.zip) |
-| Linux (x64) | [AppImage](https://github.com/Jaxton07/percho/releases/download/{{release_tag}}/percho-linux-x86_64.AppImage) |
+| macOS (Apple Silicon) | [DMG](https://github.com/hublj/percho/releases/download/{{release_tag}}/percho-mac-arm64.dmg) |
+| macOS (Intel) | [DMG](https://github.com/hublj/percho/releases/download/{{release_tag}}/percho-mac-x64.dmg) |
+| Windows (x64) | [Installer](https://github.com/hublj/percho/releases/download/{{release_tag}}/percho-windows-x64.exe) · [ZIP](https://github.com/hublj/percho/releases/download/{{release_tag}}/percho-windows-x64.zip) |
+| Linux (x64) | [AppImage](https://github.com/hublj/percho/releases/download/{{release_tag}}/percho-linux-x86_64.AppImage) |
 ```
 
 **仅准备到此结束。** 已获正式发布授权时，再创建草稿：
@@ -59,7 +59,7 @@ gh release create "$release_tag" --draft --target "$release_sha" \
   --title "$release_tag" --notes-file "$release_dir/notes.md"
 ```
 
-Beta/RC 加 `--prerelease --latest=false`。创建后用 `gh release view` 核对标签、草稿状态、完整 SHA 和正文，记录草稿 ID；已知 ID 可直接查询 `repos/Jaxton07/percho/releases/<草稿ID>`。页面可能显示 `untagged`，不据此判断身份。创建成功后暂时查询不到时，最多重查 3 次、间隔 2 秒；仍未确认就保留草稿并停手，不重复创建或推标签。
+Beta/RC 加 `--prerelease --latest=false`。创建后用 `gh release view` 核对标签、草稿状态、完整 SHA 和正文，记录草稿 ID；已知 ID 可直接查询 `repos/hublj/percho/releases/<草稿ID>`。页面可能显示 `untagged`，不据此判断身份。创建成功后暂时查询不到时，最多重查 3 次、间隔 2 秒；仍未确认就保留草稿并停手，不重复创建或推标签。
 
 ## 3. 推标签并等待一次发布流程
 
@@ -87,7 +87,7 @@ gh run watch "$release_run_id" --interval 30 --exit-status
 workflow 成功后，一次取得公开元数据和小型报告，不重新下载整套安装包：
 
 ```bash
-gh api "repos/Jaxton07/percho/releases/tags/${release_tag}" > "$release_dir/published.json"
+gh api "repos/hublj/percho/releases/tags/${release_tag}" > "$release_dir/published.json"
 gh release download "$release_tag" --dir "$release_dir/verify" \
   --pattern 'release-*.json' --pattern 'runtime-linux-*.json' \
   --pattern 'SHA256SUMS-*.txt' --pattern 'latest*.yml'
