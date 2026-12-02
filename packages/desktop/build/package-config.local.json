@@ -1,0 +1,52 @@
+{
+	"extends": "E:/percho-main/packages/desktop/electron-builder.yml",
+	"directories": { "output": "E:\\percho-main\\packages\\desktop\\dist\\local" },
+	"beforePack": null,
+	"extraResources": [
+		{
+			"from": "build",
+			"to": "desktop-icons",
+			"filter": ["icon.png", "icon-beta.png", "icon-dev.png"]
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/docs",
+			"to": "pi-package/docs"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/examples",
+			"to": "pi-package/examples"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/README.md",
+			"to": "pi-package/README.md"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/CHANGELOG.md",
+			"to": "pi-package/CHANGELOG.md"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/package.json",
+			"to": "pi-package/package.json"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/dist/core/export-html",
+			"to": "pi-package/dist/core/export-html"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme",
+			"to": "pi-package/dist/modes/interactive/theme"
+		},
+		{
+			"from": "../../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/assets",
+			"to": "pi-package/dist/modes/interactive/assets"
+		},
+		{ "from": "resources/ui-plugins", "to": "ui-plugins" },
+		{ "from": "resources/update-diagnostics", "to": "update-diagnostics" },
+		{ "from": "resources/agent-bootstrap", "to": "agent-bootstrap" }
+	],
+	"extraMetadata": {
+		"releaseChannel": "stable",
+		"perchoBuildCommit": "local",
+		"productName": "Percho"
+	}
+}
