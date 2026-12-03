@@ -160,16 +160,28 @@ export interface SessionRequestUsage {
 	outputTokens: number;
 	cacheReadTokens: number;
 	cacheWriteTokens: number;
-	/** 本次请求费用（美元） */
+	/** 本次请求费用（美元，SDK 目录价估算；DeepSeek 为空闲时段价的一半口径不准，仅作参考） */
 	cost: number;
+	/** 本次请求的人民币费用（按 DeepSeek 官方单价 × 请求发起时刻的峰谷价；非 DeepSeek 或档位未知为 null） */
+	costCny: number | null;
+	/** 该请求的 DeepSeek 计价档位（非 DeepSeek 或认不出为 null） */
+	tier: "flash" | "pro" | null;
+	/** 请求发起时刻（epoch ms） */
+	at: number;
+	/** 该请求是否落在高峰时段 */
+	peak: boolean;
 }
 
 export interface SessionStats {
 	/** 累计 token 用量 */
 	inputTokens: number;
 	outputTokens: number;
-	/** 累计费用（美元） */
+	/** 累计费用（美元，SDK 目录价估算） */
 	cost: number;
+	/** 累计人民币费用（逐条按各自请求时刻计价；无法定价的请求不计入） */
+	costCny: number;
+	/** 是否所有请求都能定价（false = 有请求档位认不出，costCny 偏低） */
+	costCnyComplete: boolean;
 	/** 累计缓存读 token（命中缓存的部分） */
 	cacheReadTokens: number;
 	/** 累计缓存写 token */
@@ -182,6 +194,38 @@ export interface SessionStats {
 	userTurns: number;
 	/** 上游是否提供 cacheWrite 统计（openai-compatible 等协议不回该字段） */
 	cacheWriteSupported: boolean;
+}
+
+/** DeepSeek 余额的一条货币明细（金额为官方返回值，可能是 null） */
+export interface DeepSeekBalanceInfo {
+	currency: "CNY" | "USD";
+	/** 总余额（含赠金） */
+	total: number | null;
+	/** 未过期赠金 */
+	granted: number | null;
+	/** 充值余额 */
+	toppedUp: number | null;
+}
+
+/** DeepSeek 账户余额（官方 /user/balance 直取，不估算） */
+export interface DeepSeekBalance {
+	/** 账户是否还有余额可供调用 */
+	isAvailable: boolean;
+	infos: DeepSeekBalanceInfo[];
+	updatedAt: number;
+	error?: string;
+}
+
+/** 账户余额 + 计价时段（计价时段由服务端算好，前端只做倒计时） */
+export interface DeepSeekBilling {
+	/** 未配置 DeepSeek key 时为 null（UI 隐藏余额块） */
+	balance: DeepSeekBalance | null;
+	/** 服务端计算时刻（epoch ms） */
+	now: number;
+	/** 当前是否高峰时段 */
+	peak: boolean;
+	/** 下次峰谷切换时刻（epoch ms） */
+	nextChangeAt: number;
 }
 
 /** 历史会话中的一次工具调用（渲染用） */

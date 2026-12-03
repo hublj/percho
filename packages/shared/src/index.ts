@@ -6,6 +6,7 @@ export * from "./collaboration-channels";
 export * from "./composer-document";
 export * from "./desktop-tray";
 export * from "./display-image";
+export * from "./deepseek-pricing";
 export * from "./environment";
 export * from "./environment-ui-state";
 export * from "./errors";

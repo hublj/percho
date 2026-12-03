@@ -166,8 +166,8 @@ function trimBaseUrl(baseUrl: string): string {
 	return baseUrl.trim().replace(/\/+$/, "");
 }
 
-/** Anthropic 用 x-api-key，其余按 OpenAI 兼容用 Bearer */
-function upstreamHeaders(api: string, apiKey: string): Record<string, string> {
+/** 按协议选认证头：Anthropic 用 x-api-key，其余 OpenAI 兼容协议用标准方案名 + 凭据 */
+export function upstreamHeaders(api: string, apiKey: string): Record<string, string> {
 	return api.startsWith("anthropic")
 		? { "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
 		: { Authorization: `Bearer ${apiKey}` };

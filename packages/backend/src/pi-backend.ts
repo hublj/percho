@@ -36,6 +36,7 @@ import type {
 	ChannelWakePause,
 	ContextUsageInfo,
 	CreateSessionOptions,
+	DeepSeekBilling,
 	ExtensionDialogRequest,
 	ExtensionDialogResolved,
 	ExtensionDialogRespond,
@@ -73,9 +74,13 @@ import {
 	type ComposerDocument,
 	composerDocumentFromText,
 	composerDocumentText,
+	deepSeekCostCny,
+	deepSeekTierOfModel,
 	formatSkillCommand,
+	isDeepSeekPeak,
 	isMcpReconnectable,
 	isModelVisible,
+	nextDeepSeekChangeAt,
 	parseComposerDocument,
 	parseExpandedSkillInvocation,
 	projectMcpRuntime,
@@ -168,6 +173,7 @@ import {
 import { LoginService } from "./settings/login";
 import { modelDiagnosticMessage } from "./settings/model-diagnostics";
 import { ModelPrefsService } from "./settings/model-prefs";
+import { DEEPSEEK_PROVIDER, makeDeepSeekBalanceService } from "./settings/deepseek-balance";
 import { makeQuotaService } from "./settings/quota";
 import { SettingsService } from "./settings/settings";
 import { slashCommandsForLoader, slashCommandsForSession } from "./slash-commands";
@@ -226,17 +232,27 @@ function sessionInfoToMeta(
 	};
 }
 
-/** 模型请求用量汇总：最近一次请求 + 模型请求次数 + 用户消息数 + 上游是否提供缓存写统计 */
-function usageSummary(messages: readonly { role?: string; usage?: unknown }[]): {
+/**
+ * 模型请求用量汇总：最近一次请求 + 模型请求次数 + 用户消息数 + 上游是否提供缓存写统计，
+ * 以及人民币累计费用（逐条按该请求自己的 model 与 timestamp 计价，跨峰谷时段不串价）。
+ */
+function usageSummary(
+	messages: readonly { role?: string; usage?: unknown; model?: unknown; timestamp?: unknown }[],
+): {
 	lastRequest: SessionRequestUsage | null;
 	requestCount: number;
 	userTurns: number;
 	cacheWriteSupported: boolean;
+	costCny: number;
+	costCnyComplete: boolean;
 } {
 	let lastRequest: SessionRequestUsage | null = null;
 	let requestCount = 0;
 	let userTurns = 0;
 	let cacheWriteSupported = false;
+	let costCny = 0;
+	// 有请求算不出钱（模型档位认不出）时置 false：UI 要如实标「低估」，不能装作算全了
+	let costCnyComplete = true;
 	for (let index = messages.length - 1; index >= 0; index -= 1) {
 		const message = messages[index];
 		if (message?.role === "user") {
@@ -249,20 +265,42 @@ function usageSummary(messages: readonly { role?: string; usage?: unknown }[]): 
 		const value = usage as Record<string, unknown>;
 		requestCount += 1;
 		if (typeof value.cacheWrite === "number") cacheWriteSupported = true;
-		if (lastRequest) continue;
 		const num = (field: string) =>
 			typeof value[field] === "number" && Number.isFinite(value[field]) ? (value[field] as number) : 0;
+		// 人民币：档位看这条消息自己的 model，峰谷看它自己的 timestamp（请求发起时刻）
+		const at = typeof message.timestamp === "number" && Number.isFinite(message.timestamp) ? message.timestamp : null;
+		const modelId = typeof message.model === "string" ? message.model : null;
+		const input = num("input");
+		const output = num("output");
+		const cacheRead = num("cacheRead");
+		// 档位提在外层：lastRequest 也要带上，前端才能显示当前单价
+		const tier = deepSeekTierOfModel(modelId);
+		let cny: number | null = null;
+		if (modelId && input + output + cacheRead > 0) {
+			if (!tier || at == null) {
+				costCnyComplete = false;
+			} else {
+				cny = deepSeekCostCny(tier, { input, output, cacheRead }, at);
+				if (cny == null) costCnyComplete = false;
+				else costCny += cny;
+			}
+		}
+		if (lastRequest) continue;
 		const cost =
 			value.cost && typeof value.cost === "object" ? (value.cost as { total?: unknown }).total : undefined;
 		lastRequest = {
-			inputTokens: num("input"),
-			outputTokens: num("output"),
-			cacheReadTokens: num("cacheRead"),
+			inputTokens: input,
+			outputTokens: output,
+			cacheReadTokens: cacheRead,
 			cacheWriteTokens: num("cacheWrite"),
 			cost: typeof cost === "number" && Number.isFinite(cost) ? cost : 0,
+			costCny: cny,
+			tier,
+			at: at ?? 0,
+			peak: at == null ? false : isDeepSeekPeak(at),
 		};
 	}
-	return { lastRequest, requestCount, userTurns, cacheWriteSupported };
+	return { lastRequest, requestCount, userTurns, cacheWriteSupported, costCny, costCnyComplete };
 }
 
 export interface PiBackendOptions {
@@ -1362,6 +1400,8 @@ export class PiBackend {
 	readonly settings = new SettingsService(() => this.getModelRuntime());
 	/** opencode-go 套餐额度（TTL 缓存；无 key 返回 null） */
 	private readonly quota = makeQuotaService(() => this.getModelRuntime());
+	/** DeepSeek 账户余额（官方 /user/balance 直取；TTL 5 分钟） */
+	private readonly deepseekBalance = makeDeepSeekBalanceService(() => this.getModelRuntime());
 	/** provider 交互登录服务（OAuth + api_key 交互，如 Google Vertex），事件经 onLoginEvent 分发 */
 	readonly login = new LoginService({
 		getRuntime: () => this.getModelRuntime(),
@@ -3360,12 +3400,36 @@ export class PiBackend {
 			inputTokens: stats.tokens.input,
 			outputTokens: stats.tokens.output,
 			cost: stats.cost,
+			costCny: summary.costCny,
+			costCnyComplete: summary.costCnyComplete,
 			cacheReadTokens: stats.tokens.cacheRead,
 			cacheWriteTokens: stats.tokens.cacheWrite,
 			lastRequest: summary.lastRequest,
 			requestCount: summary.requestCount,
 			userTurns: summary.userTurns,
 			cacheWriteSupported: summary.cacheWriteSupported,
+		};
+	}
+
+	/**
+	 * DeepSeek 账户余额 + 当前计价时段（全局，非会话级）。
+	 * 余额是官方 /user/balance 直取（不估算），时段按官方峰谷规则现算。
+	 */
+	async getDeepSeekBilling(): Promise<DeepSeekBilling> {
+		const now = Date.now();
+		let baseUrl: string | null = null;
+		try {
+			const runtime = await this.getModelRuntime();
+			baseUrl = runtime.getModel(DEEPSEEK_PROVIDER, "deepseek-flash")?.baseUrl ?? null;
+		} catch {
+			baseUrl = null;
+		}
+		const balance = await this.deepseekBalance.get(baseUrl);
+		return {
+			balance,
+			now,
+			peak: isDeepSeekPeak(now),
+			nextChangeAt: nextDeepSeekChangeAt(now),
 		};
 	}
 

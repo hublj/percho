@@ -55,6 +55,7 @@ import type {
 	ChannelWatchConfigInfo,
 	ContextUsageInfo,
 	CreateSessionOptions,
+	DeepSeekBilling,
 	GitBranches,
 	ImageInput,
 	LoadedResources,
@@ -178,6 +179,8 @@ export const SESSION_CHANNELS = {
 	)<{ cwd?: string }, SessionMeta[]>({ cwd: input.optional(input.id) }),
 	/** opencode-go 套餐额度（全局；无 key/无订阅 null） */
 	getQuota: ch("session:getQuota", "environment", "read")<void, QuotaInfo | null>(),
+	/** DeepSeek 账户余额 + 当前计价时段（全局；未配 key 时 balance 为 null） */
+	getDeepSeekBilling: ch("session:getDeepSeekBilling", "environment", "read")<void, DeepSeekBilling>(),
 	/** 设置当前会话模型（同步 SDK；失败 renderer 回滚） */
 	setModel: ch(
 		"session:setModel",
