@@ -11,18 +11,10 @@ import {
 	rowFromUpstreamModel,
 	splitPastedModelIds,
 } from "./model-rows";
+import { compactTokens, UpstreamModelList } from "./UpstreamModelList";
 
 const inputClass =
 	"w-full rounded-lg border border-border px-2.5 py-1.5 text-ui-12 outline-none focus:border-ink-faint disabled:cursor-not-allowed disabled:text-ink-faint";
-
-/** 候选列表里的能力摘要：按 k / M 缩写，避免 1048576 这种长数字把行挤爆 */
-function compactTokens(n: number): string {
-	return n >= 1_000_000
-		? `${Math.round(n / 1_000_000)}M`
-		: n >= 1000
-			? `${Math.round(n / 1000)}k`
-			: String(n);
-}
 
 /**
  * 模型 ID 输入 + 上游候选下拉（options 为空时不显示箭头）。
@@ -258,9 +250,15 @@ export function ModelRowsEditor({
 				)}
 			</div>
 			{upstream.length > 0 && (
-				<p className="mt-1 text-ui-10 leading-relaxed text-ink-dim">
-					{t("settings.providers.upstreamFetched", { count: upstream.length })}
-				</p>
+				<UpstreamModelList
+					upstream={upstream}
+					rows={rows}
+					onImport={(models) => {
+						// 保留已填写的行（丢掉空占位行），再把勾中的上游模型一次铺成行
+						const kept = rows.filter((row) => row.id.trim());
+						onChange([...kept, ...models.map(rowFromUpstreamModel)]);
+					}}
+				/>
 			)}
 			{fetchError && (
 				<p className="mt-1 text-ui-10 leading-relaxed text-err">
