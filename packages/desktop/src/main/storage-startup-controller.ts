@@ -90,17 +90,18 @@ export class StorageStartupController {
 			});
 			this.selection = await validateStorageSelection(this.options.selection);
 			process.env.PI_CODING_AGENT_DIR = this.selection.target;
-			// 新装机器：<agent-dir> 是空的（无 SYSTEM.md / agents/ / npm），先把随包种子补上。
-			// 只做新增、绝不覆盖用户已有文件；失败只告警。
-			await ensureAgentBootstrap(this.selection.target);
+			// 种子必须在检测与初始化之后再补：先补会把空目录建出来，inspectLocalStorage 会把它
+			// 误判成「已有数据目录」，导致全新安装进不了工作台、也看不到导入旧数据的选项。
 			const inspection = await inspectLocalStorage(this.selection, {
 				scanSource: false,
 				signal: this.abort?.signal,
 			});
 			this.inspection = inspection;
 			this.update({ target: this.selection.target, source: this.selection.source });
-			if (inspection.record) await this.finish(inspection.record);
-			else if (inspection.state === "new" && !this.offeredChoice) await this.initialize("empty");
+			if (inspection.record) {
+				await ensureAgentBootstrap(this.selection.target);
+				await this.finish(inspection.record);
+			} else if (inspection.state === "new" && !this.offeredChoice) await this.initialize("empty");
 			else {
 				const phase = inspection.state === "existing" ? "existing" : "choice";
 				if (phase === "choice") this.offeredChoice = true;
@@ -264,6 +265,8 @@ export class StorageStartupController {
 			signal: this.abort?.signal,
 			onProgress: (p) => this.progress(p),
 		});
+		// 数据目录确定后补随包种子：只做新增、绝不覆盖用户已有文件；失败只告警。
+		await ensureAgentBootstrap(this.selection?.target ?? record.target);
 		await this.finish(record);
 	}
 	private async finish(record: LocalStorageRecord) {
