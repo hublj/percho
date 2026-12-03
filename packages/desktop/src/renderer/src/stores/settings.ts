@@ -1,5 +1,6 @@
 import type {
 	CustomProviderInput,
+	CustomProviderModelInput,
 	CustomProviderUpdateInput,
 	LanStatus,
 	LoadedExtension,
@@ -93,6 +94,8 @@ interface SettingsStore {
 	removeCustom: (providerId: string) => Promise<void>;
 	/** 内置 provider 的可选 baseUrl 覆写（留空 = 清除覆写回官方） */
 	setProviderBaseUrl: (providerId: string, baseUrl: string, apiKey?: string) => Promise<void>;
+	/** 覆盖 provider 的模型列表（内置 provider 用它把上游模型落盘；空数组 = 内置回到官方列表） */
+	setProviderModels: (providerId: string, models: CustomProviderModelInput[]) => Promise<void>;
 	test: (providerId: string) => Promise<void>;
 	setModelHidden: (provider: string, modelId: string, hidden: boolean) => Promise<void>;
 	setModelsHidden: (provider: string, modelIds: string[], hidden: boolean) => Promise<void>;
@@ -630,6 +633,16 @@ function createSettingsStore(environment: EnvironmentRef) {
 			setProviderBaseUrl: async (providerId, baseUrl, apiKey) => {
 				try {
 					await getExecutionApi(environment).setProviderBaseUrl({ providerId, baseUrl, apiKey });
+					await afterMutation();
+				} catch (error) {
+					set({ error: errorMessage(error) });
+					throw error;
+				}
+			},
+
+			setProviderModels: async (providerId, models) => {
+				try {
+					await getExecutionApi(environment).setProviderModels({ providerId, models });
 					await afterMutation();
 				} catch (error) {
 					set({ error: errorMessage(error) });
