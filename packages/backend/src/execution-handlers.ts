@@ -89,6 +89,7 @@ export function createExecutionHandlers(
 		addCustomProvider: ({ input }) => backend.settings.addCustomProvider(input),
 		listUpstreamModels: (input) => backend.settings.listUpstreamModels(input),
 		updateCustomProvider: ({ input }) => backend.settings.updateCustomProvider(input),
+		setProviderModels: ({ providerId, models }) => backend.settings.setProviderModels(providerId, models),
 		removeCustomProvider: ({ providerId }) => backend.settings.removeCustomProvider(providerId),
 		setProviderBaseUrl: ({ providerId, baseUrl, apiKey }) =>
 			backend.settings.setProviderBaseUrl(providerId, baseUrl, apiKey),

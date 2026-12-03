@@ -317,7 +317,12 @@ export class SettingsService {
 			entry && typeof entry[field] === "string" ? (entry[field] as string) : "";
 		const baseUrl = (input.baseUrl.trim() || stored("baseUrl")).trim();
 		if (!/^https?:\/\//i.test(baseUrl)) throw new Error("baseUrl 必须以 http(s):// 开头");
-		const api = input.api.trim() || stored("api") || "openai-completions";
+		// 内置 provider 没有 models.json 的 api 字段，按它官方模型的协议选认证头（Anthropic 系和常规令牌认证不同）
+		const api =
+			input.api.trim() ||
+			stored("api") ||
+			(input.providerId ? builtinApiOf(input.providerId) : undefined) ||
+			"openai-completions";
 		const runtime = await this.getRuntime();
 		// 复用 SDK 凭证解析：auth.json / models.json 中的环境变量与命令不能作为字面密钥发送。
 		const apiKey =
@@ -347,6 +352,49 @@ export class SettingsService {
 		}
 	}
 
+	/** 校验并规范化表单来的模型列表（add/update/setModels 共用）；空 id 与重复 id 丢弃 */
+	private normalizeModelInputs(models: readonly CustomProviderModelInput[]): CustomProviderModelInput[] {
+		const out: CustomProviderModelInput[] = [];
+		const seen = new Set<string>();
+		for (const m of models) {
+			const id = m.id.trim();
+			if (!id || seen.has(id)) continue;
+			for (const [field, value] of [
+				["contextWindow", m.contextWindow],
+				["maxTokens", m.maxTokens],
+			] as const) {
+				if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
+					throw new Error(`模型 ${id} 的 ${field} 必须是正数`);
+				}
+			}
+			const thinkingLevelMap = normalizeThinkingLevelMap(m.thinkingLevelMap);
+			seen.add(id);
+			out.push({
+				id,
+				...(m.name?.trim() ? { name: m.name.trim() } : {}),
+				...(m.reasoning ? { reasoning: true } : {}),
+				...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+				...(m.contextWindow ? { contextWindow: Math.round(m.contextWindow) } : {}),
+				...(m.maxTokens ? { maxTokens: Math.round(m.maxTokens) } : {}),
+				...(m.imageInput ? { imageInput: true } : {}),
+			});
+		}
+		return out;
+	}
+
+	/** 规范化后的模型 → models.json 原始条目（缺省字段不写，跟随 SDK 默认） */
+	private modelInputsToJson(models: readonly CustomProviderModelInput[]): JsonObject[] {
+		return models.map((m) => ({
+			id: m.id,
+			...(m.name ? { name: m.name } : {}),
+			...(m.reasoning ? { reasoning: true } : {}),
+			...(m.thinkingLevelMap ? { thinkingLevelMap: m.thinkingLevelMap } : {}),
+			...(m.contextWindow ? { contextWindow: m.contextWindow } : {}),
+			...(m.maxTokens ? { maxTokens: m.maxTokens } : {}),
+			...(m.imageInput ? { input: ["text", "image"] } : {}),
+		}));
+	}
+
 	/** 校验并构建 models.json 条目（add/update 共用）；id 由调用方单独校验。`baseUrl` 传实测可用的地址 */
 	private buildCustomEntry(input: CustomProviderInput, baseUrl = input.baseUrl.trim()): JsonObject {
 		if (!input.baseUrl.trim()) throw new Error("baseUrl 不能为空");
@@ -354,37 +402,13 @@ export class SettingsService {
 			throw new Error("baseUrl 必须以 http(s):// 开头");
 		}
 		if (!input.api.trim()) throw new Error("api 协议不能为空");
-		const models = input.models.filter((m) => m.id.trim());
+		const models = this.normalizeModelInputs(input.models);
 		return {
 			...(input.name?.trim() ? { name: input.name.trim() } : {}),
 			baseUrl,
 			api: input.api.trim(),
 			// 模型留空不写 models 键：SDK 按「共享内置模型列表、仅覆写 baseUrl」处理（官方语义）
-			...(models.length > 0
-				? {
-						models: models.map((m) => {
-							for (const [field, value] of [
-								["contextWindow", m.contextWindow],
-								["maxTokens", m.maxTokens],
-							] as const) {
-								if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
-									throw new Error(`模型 ${m.id.trim()} 的 ${field} 必须是正数`);
-								}
-							}
-							// 缺省字段不写进 models.json，跟随 SDK 默认（reasoning:false / 128000 / 16384 / 仅文本）
-							const thinkingLevelMap = normalizeThinkingLevelMap(m.thinkingLevelMap);
-							return {
-								id: m.id.trim(),
-								...(m.name?.trim() ? { name: m.name.trim() } : {}),
-								...(m.reasoning ? { reasoning: true } : {}),
-								...(thinkingLevelMap ? { thinkingLevelMap } : {}),
-								...(m.contextWindow ? { contextWindow: Math.round(m.contextWindow) } : {}),
-								...(m.maxTokens ? { maxTokens: Math.round(m.maxTokens) } : {}),
-								...(m.imageInput ? { input: ["text", "image"] } : {}),
-							};
-						}),
-					}
-				: {}),
+			...(models.length > 0 ? { models: this.modelInputsToJson(models) } : {}),
 		};
 	}
 
@@ -486,6 +510,37 @@ export class SettingsService {
 			});
 		}
 
+		await this.refreshLocalModels();
+	}
+
+	/**
+	 * 覆盖 provider 的模型列表（不动 baseUrl / api / 凭证）：
+	 * - 内置 provider：写 models 即覆盖官方模型列表，空数组 = 删掉 models 回到官方列表；
+	 * - 自定义 provider：更新 models 字段，空数组拒绝（否则该 provider 会加载出零模型）。
+	 * 保存后刷新本地模型，聊天框的模型选择器立刻可见。
+	 */
+	async setProviderModels(providerId: string, models: readonly CustomProviderModelInput[]): Promise<void> {
+		const id = providerId.trim();
+		if (!id) throw new Error("Provider ID 不能为空");
+		assertNotLegacyProviderId(id);
+		const normalized = this.normalizeModelInputs(models);
+		const builtin = BUILTIN_PROVIDER_IDS.has(id);
+		if (!builtin && !(await this.hasCustomProvider(id))) {
+			throw new Error(`Provider 不存在：${id}`);
+		}
+		if (!builtin && normalized.length === 0) {
+			throw new Error(`${id} 不是内置 provider，模型列表不能为空`);
+		}
+		await jsonStoreFor(this.modelsJsonPath).update((draft) => {
+			const providers = (draft.providers as JsonObject | undefined) ?? {};
+			const entry = (providers[id] as JsonObject | undefined) ?? {};
+			const next: JsonObject = { ...entry };
+			if (normalized.length > 0) next.models = this.modelInputsToJson(normalized);
+			else delete next.models;
+			if (Object.keys(next).length === 0) delete providers[id];
+			else providers[id] = next;
+			draft.providers = providers;
+		});
 		await this.refreshLocalModels();
 	}
 
