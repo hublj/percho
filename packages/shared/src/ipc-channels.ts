@@ -86,12 +86,14 @@ import type { SessionMediaJob, SessionMediaTransaction } from "./session-media-m
 import type { SessionSwitchFixture, SessionSwitchProbe } from "./session-switch-diagnostics";
 import type {
 	CustomProviderInput,
+	CustomProviderModelInput,
 	CustomProviderUpdateInput,
 	ListProvidersOptions,
 	LoginEventPayload,
 	LoginResult,
 	ModelPrefs,
 	ProviderInfo,
+	ProviderModelsInput,
 	ProviderTestResult,
 	SubagentInfo,
 	UpstreamModelsInput,
@@ -741,6 +743,15 @@ export const SETTINGS_CHANNELS = {
 		baseUrl: input.text,
 		api: input.text,
 		apiKey: input.optional(input.text),
+	}),
+	/** 覆盖某个 provider 的模型列表（内置 provider 用它把上游模型落盘；空数组 = 内置回到官方列表） */
+	setProviderModels: ch(
+		"settings:setProviderModels",
+		"environment",
+		"mutation",
+	)<ProviderModelsInput, void>({
+		providerId: input.id,
+		models: input.array(input.jsonObject<CustomProviderModelInput>()),
 	}),
 	removeCustomProvider: ch(
 		"settings:removeCustomProvider",

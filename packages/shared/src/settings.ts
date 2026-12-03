@@ -199,6 +199,16 @@ export interface UpstreamModelsResult {
 	baseUrl: string;
 }
 
+/**
+ * 覆盖某个 provider 的模型列表（不动 baseUrl / 凭证）。
+ * 内置 provider：写 models 数组即覆盖官方列表，空数组 = 回到官方列表；
+ * 自定义 provider：等同于更新它的 models 字段，空数组会被拒绝（否则该 provider 加载出零模型）。
+ */
+export interface ProviderModelsInput {
+	providerId: string;
+	models: CustomProviderModelInput[];
+}
+
 export interface ProviderTestResult {
 	ok: boolean;
 	/** 失败原因（网络/鉴权等错误信息） */
