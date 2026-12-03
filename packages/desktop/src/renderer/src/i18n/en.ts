@@ -1043,7 +1043,8 @@ export const en: Messages = {
 			builtinEditTitle: "Configure {name} endpoint",
 			builtinBaseUrl: "baseUrl (optional; blank = official endpoint)",
 			builtinHint:
-				"Models keep {name}'s official config (thinking/window metadata unchanged); only the request endpoint is overridden. Clear baseUrl and save to return to the official endpoint. The key is stored in Percho's own auth.json (inside its user data directory), not shared with the Pi CLI or other clients.",
+				"Models keep {name}'s official config by default (thinking/window metadata unchanged). Fill in a relay baseUrl and press Fetch to pull the upstream model list; import the ones you want to override the official list, or clear the rows to return to it. Clear baseUrl and save to return to the official endpoint. Sign-in credentials stay inside Percho's own user data directory and are not shared with the Pi CLI or other clients.",
+			builtinModelsNeedBaseUrl: "Fill in baseUrl above before fetching the upstream model list.",
 			addCustom: "+ Add custom provider",
 			customTitle: "Custom Provider",
 			editCustom: "Edit",
@@ -1066,6 +1067,13 @@ export const en: Messages = {
 			clearModelRows: "Clear model list",
 			fetchUpstream: "Fetch",
 			fetchingUpstream: "Fetching…",
+			upstreamListTitle: "Upstream models ({count})",
+			upstreamSearch: "Search model ID",
+			upstreamSelectAll: "Select all new",
+			upstreamClearSelection: "Clear selection",
+			upstreamImportSelected: "Import selected ({count})",
+			upstreamImported: "Added",
+			upstreamNoMatch: "No matching models",
 			upstreamFetched: "Fetched {count} models. Select one to fill in known capabilities.",
 			upstreamEmpty: "The upstream returned no models",
 			upstreamError: "Fetch failed: {message}",
@@ -1075,6 +1083,8 @@ export const en: Messages = {
 			customModelsHint: "One model per row. Paste model IDs separated by commas or newlines.",
 			customModelsHintAll:
 				"One model per row. Paste IDs separated by commas or newlines; new providers need at least one, built-in overrides may stay empty to keep the official list.",
+			customProviderNeedsModel:
+				"A new provider needs at least one model: press Fetch to pull the list from the baseUrl above, tick the ones you want and press Import selected — or add a model ID row by hand.",
 			submitting: "Saving…",
 		},
 		login: {
@@ -1396,7 +1406,8 @@ export const en: Messages = {
 		toppedUp: "Topped up",
 		periodPeak: "Peak hours",
 		periodOffPeak: "Off-peak",
-		periodHint: "Peak: weekdays 9:00–12:00 and 14:00–18:00. Everything else (weekends and public holidays) is off-peak at half the peak price.",
+		periodHint:
+			"Peak: weekdays 9:00–12:00 and 14:00–18:00. Everything else (weekends and public holidays) is off-peak at half the peak price.",
 		nextChange: "Next change",
 		costTurn: "This turn",
 		costSession: "Session cost",

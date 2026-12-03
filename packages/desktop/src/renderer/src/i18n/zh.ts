@@ -1008,7 +1008,8 @@ export const zh = {
 			builtinEditTitle: "配置 {name} 端点",
 			builtinBaseUrl: "baseUrl（可选，留空走官方端点）",
 			builtinHint:
-				"模型沿用 {name} 官方配置（思考/窗口等元数据不变），仅覆写请求端点；清空 baseUrl 保存即回到官方端点。Key 保存在 Percho 自己的 auth.json（用户数据目录内），不与 Pi CLI 等其他客户端共享。",
+				"模型默认沿用 {name} 官方配置（思考/窗口等元数据不变）。填上中转站地址后可点「自动获取」拉取上游模型清单，勾选导入即覆盖官方列表；清空模型行保存则回到官方列表。清空 baseUrl 保存即回到官方端点。登录凭证保存在 Percho 自己的用户数据目录内，不与 Pi CLI 等其他客户端共享。",
+			builtinModelsNeedBaseUrl: "先在上面填好 baseUrl，才能从上游拉取模型清单。",
 			addCustom: "+ 添加自定义 Provider",
 			customTitle: "自定义 Provider",
 			editCustom: "编辑",
@@ -1030,6 +1031,13 @@ export const zh = {
 			clearModelRows: "清空模型列表",
 			fetchUpstream: "自动获取",
 			fetchingUpstream: "获取中…",
+			upstreamListTitle: "上游模型（{count} 个）",
+			upstreamSearch: "搜索模型 ID",
+			upstreamSelectAll: "全选未导入",
+			upstreamClearSelection: "清空选择",
+			upstreamImportSelected: "导入选中（{count}）",
+			upstreamImported: "已导入",
+			upstreamNoMatch: "没有匹配的模型",
 			upstreamFetched: "已获取 {count} 个模型，选择后补全已知能力。",
 			upstreamEmpty: "上游没有返回模型",
 			upstreamError: "获取失败：{message}",
@@ -1039,6 +1047,8 @@ export const zh = {
 			customModelsHint: "每行一个模型，支持粘贴逗号或换行分隔的模型 ID。",
 			customModelsHintAll:
 				"每行一个模型，支持粘贴逗号或换行分隔的模型 ID；新服务商至少添加一个，覆盖内置服务商可留空沿用官方列表。",
+			customProviderNeedsModel:
+				"新建服务商至少要有一个模型：点「自动获取」从上面填的地址拉取清单，勾选后点「导入选中」；也可以手动加一行模型 ID。",
 			submitting: "保存中…",
 		},
 		login: {
@@ -1345,7 +1355,8 @@ export const zh = {
 		toppedUp: "充值",
 		periodPeak: "高峰时段",
 		periodOffPeak: "空闲时段",
-		periodHint: "高峰：工作日 9:00–12:00、14:00–18:00；其余（含周末与法定节假日）为空闲，空闲价为高峰的一半。",
+		periodHint:
+			"高峰：工作日 9:00–12:00、14:00–18:00；其余（含周末与法定节假日）为空闲，空闲价为高峰的一半。",
 		nextChange: "下次变价",
 		costTurn: "本轮花费",
 		costSession: "本会话花费",

@@ -183,6 +183,11 @@ function ProviderConfigForm({
 					}
 					onFetch={() => void fetchUpstream()}
 				/>
+				{!lockId && rowsToModelInputs(form.models).length === 0 && (
+					<p className="mt-1 text-ui-10 leading-relaxed text-red-600">
+						{t("settings.providers.customProviderNeedsModel")}
+					</p>
+				)}
 			</div>
 			<div className="mt-3 flex justify-end gap-2 border-t border-border pt-3">
 				<button
@@ -196,7 +201,13 @@ function ProviderConfigForm({
 					type="button"
 					className="rounded-lg bg-ink px-3 py-1.5 text-ui-12 font-medium text-on-ink transition-colors hover:bg-ink-2 disabled:opacity-40"
 					onClick={() => void submit()}
-					disabled={submitting || !form.id.trim() || !form.baseUrl.trim() || !rowsValid(form.models)}
+					disabled={
+						submitting ||
+						!form.id.trim() ||
+						!form.baseUrl.trim() ||
+						!rowsValid(form.models) ||
+						(!lockId && rowsToModelInputs(form.models).length === 0)
+					}
 				>
 					{submitting ? t("settings.providers.submitting") : t("common.save")}
 				</button>
