@@ -434,14 +434,19 @@ it.each(["zh", "en"] as const)("%s 工具标题、粒子与完整详情展开交
 	expect(required(name.parentElement).textContent).not.toContain("argument-value");
 	expect(particles.classList.contains("status-particles")).toBe(true);
 	expect(particles.classList.contains("font-bold")).toBe(false);
-	await act(() => summary.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+	// 运行中：组与当前正在跑的工具卡都自动展开，明细直接可见（不再是黑箱）
 	expect(summary.closest("details")?.open).toBe(true);
 	expect(summary.querySelector('svg[aria-hidden="true"]')).toBe(particles);
 	expect(summary.textContent).toContain("custom_tool");
 	const detail = required(container.querySelector("details details summary"));
-	await act(() => detail.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
 	expect(container.textContent).toContain("argument-value");
 	expect(container.textContent).toContain("output-value");
+	// 手动折叠当前步骤后按手动状态走
+	await act(() => detail.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+	expect(detail.closest("details")?.open).toBe(false);
+	await act(() => detail.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+	expect(detail.closest("details")?.open).toBe(true);
+	// 点击组标题 → 整组折叠
 	await act(() => summary.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
 	expect(summary.closest("details")?.open).toBe(false);
 	const thinking = [

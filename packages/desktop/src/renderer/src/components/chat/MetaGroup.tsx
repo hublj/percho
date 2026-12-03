@@ -17,11 +17,20 @@ import { useShownWorking } from "./use-shown-working";
 export type { MetaItem };
 
 /** 思考过程行（内层折叠，与 tool call 行同风格） */
-const ThinkingRow = memo(function ThinkingRow({ thinking, viewKey }: { thinking: string; viewKey: string }) {
+const ThinkingRow = memo(function ThinkingRow({
+	thinking,
+	viewKey,
+	autoOpen,
+}: {
+	thinking: string;
+	viewKey: string;
+	autoOpen?: boolean;
+}) {
 	const t = useT();
 	return (
 		<DeferredDetails
 			viewKey={viewKey}
+			autoOpen={autoOpen}
 			className="group/dets drawer-details"
 			summaryClassName="group/row flex cursor-pointer items-center gap-2 py-0.5 select-none [&::-webkit-details-marker]:hidden"
 			summary={
@@ -38,6 +47,32 @@ const ThinkingRow = memo(function ThinkingRow({ thinking, viewKey }: { thinking:
 		</DeferredDetails>
 	);
 });
+/**
+ * 运行期唯一「自动展开」的明细：最新一条正在跑的工具卡；若最新一条是仍在流式输出的思考，
+ * 则为该思考行。其余步骤（含刚跑完的工具、已思考完的段落）自动收起成一行标题。
+ * 只在 working 期返回 key —— 组结束后所有自动展开信号消失，整组折叠回摘要行。
+ */
+function activeDetailKey(
+	items: MetaItem[],
+	viewKey: string | undefined,
+	working: boolean,
+): string | undefined {
+	if (!working) return undefined;
+	for (let i = items.length - 1; i >= 0; i--) {
+		const item = items[i];
+		if (!item) continue;
+		const running = item.tools.findLast((tool) => tool.state === "running");
+		if (running) return `tool:${running.key}`;
+		if (item.thinking) {
+			const last = item.activity?.[item.activity.length - 1];
+			// 无活动序列（已提交项）或最新活动仍是思考 → 思考还在输出，展开它
+			return !last || last.kind === "thinking" ? thinkingViewKey(item.sourceId, viewKey, i) : undefined;
+		}
+		if (item.tools.length > 0) return undefined;
+	}
+	return undefined;
+}
+
 /** 圆点样式：done = 实心 ink-dim（与 worked 态标题同色，弱化存在感），error = 琥珀 warn token，running = 空心呼吸（globals.css meta-dot-running）；4px 小点紧密成串 */
 function dotClass(state: MetaDot["state"]): string {
 	const base = "h-1 w-1 shrink-0 rounded-full";
@@ -67,6 +102,7 @@ function metaGroupPropsEqual(
 		subagentCount?: number;
 		activeSubagent?: ActiveSubagent;
 		viewKey?: string;
+		autoExpand?: boolean;
 	},
 	b: {
 		items: MetaItem[];
@@ -75,11 +111,13 @@ function metaGroupPropsEqual(
 		subagentCount?: number;
 		activeSubagent?: ActiveSubagent;
 		viewKey?: string;
+		autoExpand?: boolean;
 	},
 ): boolean {
 	if (
 		a.viewKey !== b.viewKey ||
 		a.working !== b.working ||
+		a.autoExpand !== b.autoExpand ||
 		a.endImmediately !== b.endImmediately ||
 		a.subagentCount !== b.subagentCount ||
 		a.activeSubagent?.id !== b.activeSubagent?.id ||
@@ -101,6 +139,7 @@ export const MetaGroup = memo(function MetaGroup({
 	subagentCount = 0,
 	activeSubagent,
 	viewKey,
+	autoExpand = true,
 }: {
 	items: MetaItem[];
 	working: boolean;
@@ -109,6 +148,8 @@ export const MetaGroup = memo(function MetaGroup({
 	subagentCount?: number;
 	activeSubagent?: ActiveSubagent;
 	viewKey?: string;
+	/** 运行期自动展开当前步骤（默认开）；关闭后保持全折叠语义（嵌入/紧凑场景） */
+	autoExpand?: boolean;
 }) {
 	const t = useT();
 	const count = items.reduce((n, item) => n + (item.thinking ? 1 : 0) + item.tools.length, 0);
@@ -119,18 +160,36 @@ export const MetaGroup = memo(function MetaGroup({
 
 	// 滞后缓冲：working 信号消失后需保持缓冲才显示 worked（turn 间隙内不闪烁）；
 	const shownWorking = useShownWorking(working, endImmediately);
+	// 当前自动展开的那一步（working 期只有一个）；组结束 → undefined，内层全部恢复手动/折叠状态
+	const detailKey = useMemo(
+		() => (autoExpand ? activeDetailKey(items, viewKey, shownWorking) : undefined),
+		[autoExpand, items, viewKey, shownWorking],
+	);
 
 	const content = () =>
-		items.flatMap((item, i) => [
-			item.thinking ? (
-				<ThinkingRow
-					key={thinkingViewKey(item.sourceId, viewKey, i)}
-					thinking={item.thinking}
-					viewKey={thinkingViewKey(item.sourceId, viewKey, i)}
-				/>
-			) : null,
-			...item.tools.map((tool) => <ToolCallCard key={tool.key} tool={tool} />),
-		]);
+		items.flatMap((item, i) => {
+			const thinkKey = thinkingViewKey(item.sourceId, viewKey, i);
+			return [
+				item.thinking ? (
+					<ThinkingRow
+						key={thinkKey}
+						thinking={item.thinking}
+						viewKey={thinkKey}
+						autoOpen={detailKey ? detailKey === thinkKey : undefined}
+					/>
+				) : null,
+				...item.tools.map((tool) => {
+					const toolKey = `tool:${tool.key}`;
+					return (
+						<ToolCallCard
+							key={tool.key}
+							tool={tool}
+							autoOpen={detailKey ? detailKey === toolKey : undefined}
+						/>
+					);
+				}),
+			];
+		});
 	const activity = useActivityStatus(items, shownWorking, activeSubagent);
 
 	/** 单条已结束（如正文前的思考）直接裸行展示，不套 "已完成 · 1" 外壳；-mb-4 与包装组一致：
@@ -165,6 +224,7 @@ export const MetaGroup = memo(function MetaGroup({
 		<div className="-mb-4">
 			<DeferredDetails
 				viewKey={viewKey ? `meta:${viewKey}` : undefined}
+				autoOpen={autoExpand && shownWorking ? true : undefined}
 				className="group/outer peer drawer-details"
 				summaryClassName="group/row flex cursor-pointer select-none flex-col [&::-webkit-details-marker]:hidden"
 				summary={

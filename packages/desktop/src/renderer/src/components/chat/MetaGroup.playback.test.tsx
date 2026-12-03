@@ -118,7 +118,7 @@ async function render(
 	value: MetaItem,
 	props: { working?: boolean; endImmediately?: boolean; viewKey?: string } = {},
 ) {
-	await act(() => root?.render(<MetaGroup items={[value]} working {...props} />));
+	await act(() => root?.render(<MetaGroup items={[value]} working autoExpand={false} {...props} />));
 }
 function text() {
 	return host?.querySelector("summary")?.textContent;

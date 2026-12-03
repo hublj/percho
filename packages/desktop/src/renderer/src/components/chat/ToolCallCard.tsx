@@ -105,7 +105,14 @@ export function summarizeArgs(args: string): string {
 }
 
 /** 工具调用行：无边框、默认折叠；折叠态 = 工具名 + 执行对象（单行渐变截断），展开显示完整参数与结果 */
-export const ToolCallCard = memo(function ToolCallCard({ tool }: { tool: UIToolCall }) {
+export const ToolCallCard = memo(function ToolCallCard({
+	tool,
+	autoOpen,
+}: {
+	tool: UIToolCall;
+	/** 运行中当前这一步自动展开（不写入会话视图状态），跑完/下一步开始时自动收起 */
+	autoOpen?: boolean;
+}) {
 	const t = useT();
 	const name = displayName(tool.name, t);
 	const summary = useMemo(() => summarizeArgs(tool.args), [tool.args]);
@@ -144,6 +151,7 @@ export const ToolCallCard = memo(function ToolCallCard({ tool }: { tool: UIToolC
 		<DeferredDetails
 			className="group/dets drawer-details"
 			viewKey={`tool:${tool.key}`}
+			autoOpen={autoOpen}
 			summaryRef={rowRef}
 			summaryClassName="group/row flex cursor-pointer items-center gap-2 py-0.5 select-none [&::-webkit-details-marker]:hidden"
 			summary={
