@@ -1628,6 +1628,32 @@ code {
 	font-weight: 600;
 	color: var(--color-ink);
 }
+
+/* ---- 右侧用量统计抽屉（点击输入框旁上下文环打开） ----
+   与 diff 抽屉同一套动效约定：只动 transform/opacity，不挤压聊天列。 */
+.stats-sidebar {
+	position: absolute;
+	inset-block: 0;
+	right: 0;
+	z-index: 31;
+	width: var(--stats-sidebar-width, 300px);
+	overflow: hidden;
+	border-radius: 12px 0 0 12px;
+	background: var(--color-canvas);
+	box-shadow: var(--shadow-pop);
+	opacity: 0.98;
+	transform: translate3d(calc(100% + 28px), 0, 0);
+	pointer-events: none;
+	will-change: transform;
+	transition:
+		transform 0.34s cubic-bezier(0.32, 0.72, 0, 1),
+		opacity 0.18s ease;
+}
+.stats-sidebar.open {
+	opacity: 1;
+	transform: translate3d(0, 0, 0);
+	pointer-events: auto;
+}
 /* 分支行：header 下方幽灵文字行（⎇ 分支名），分隔线从 head 移到此处（head+branch 同为一组头部） */
 .diff-side-branch {
 	position: relative;

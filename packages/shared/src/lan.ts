@@ -1,4 +1,4 @@
-import type { PermissionRequest, SessionMessage } from "./session";
+import type { PermissionRequest, SessionMessage, SessionStats } from "./session";
 import type { TodoItem } from "./todo";
 import type { SessionTranscriptState } from "./transcript";
 
@@ -58,7 +58,7 @@ export interface LanSessionView {
 	todos: TodoItem[];
 	pendingPermission: { title: string; message: string; kind: string } | null;
 	lastError: string | null;
-	stats: { inputTokens: number; outputTokens: number; cost: number } | null;
+	stats: SessionStats | null;
 	lastActivity: number;
 }
 

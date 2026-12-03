@@ -19,7 +19,7 @@ const TAIL_LIMIT = 2048;
 export interface LanViewBase {
 	name: string;
 	cwd: string;
-	stats: { inputTokens: number; outputTokens: number; cost: number } | null;
+	stats: SessionStats | null;
 	lastActivity: number;
 	pendingPermission: LanPendingPermission | null;
 }
@@ -55,9 +55,7 @@ export function seedProjection(
 		base: {
 			name,
 			cwd,
-			stats: stats
-				? { inputTokens: stats.inputTokens, outputTokens: stats.outputTokens, cost: stats.cost }
-				: null,
+			stats,
 			lastActivity: Date.now(),
 			pendingPermission: pending,
 		},

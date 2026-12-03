@@ -20,6 +20,10 @@ interface UiStore {
 	diffFocus: DiffFocus | null;
 	setDiffFocus: (sectionKey: string, sessionId?: string) => void;
 	clearDiffFocus: () => void;
+	/** 用量统计抽屉开关（内存态，不持久化——重启统一关闭） */
+	statsPanelOpen: boolean;
+	setStatsPanelOpen: (open: boolean) => void;
+	toggleStatsPanel: () => void;
 }
 
 /** 界面态里只放「不跨会话、不落盘」的瞬时开关；持久化偏好一律走 ui-preferences */
@@ -32,6 +36,9 @@ export const useUiStore = create<UiStore>((set) => ({
 	diffSidebarOpen: false,
 	setDiffSidebarOpen: (open) => set({ diffSidebarOpen: open }),
 	toggleDiffSidebar: () => set((state) => ({ diffSidebarOpen: !state.diffSidebarOpen })),
+	statsPanelOpen: false,
+	setStatsPanelOpen: (open) => set({ statsPanelOpen: open }),
+	toggleStatsPanel: () => set((state) => ({ statsPanelOpen: !state.statsPanelOpen })),
 	diffFocus: null,
 	setDiffFocus: (sectionKey, sessionId) =>
 		set((state) => ({ diffFocus: { sectionKey, sessionId, nonce: (state.diffFocus?.nonce ?? 0) + 1 } })),

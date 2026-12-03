@@ -8,6 +8,7 @@ import { EmptyState } from "./components/chat/EmptyState";
 import { MessageList } from "./components/chat/MessageList";
 import { SubagentBackButton } from "./components/chat/SubagentBackButton";
 import { DiffSidebar } from "./components/diff/DiffSidebar";
+import { StatsSidebar } from "./components/stats/StatsSidebar";
 import { RemoteAttentionBanner } from "./components/remote/RemoteAttentionBanner";
 import { RemoteConnectionDialog } from "./components/remote/RemoteConnectionDialog";
 import { DockSlot } from "./components/session/DockSlot";
@@ -197,6 +198,7 @@ export default function App() {
 								<DockSlot sessionId={activeSessionId} hideComposer={showEmpty} />
 							</div>
 							<DiffSidebar />
+							<StatsSidebar />
 						</>
 					)}
 				</div>

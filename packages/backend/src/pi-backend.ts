@@ -59,6 +59,7 @@ import type {
 	SessionMediaJob,
 	SessionMessage,
 	SessionMeta,
+	SessionRequestUsage,
 	SessionStats,
 	SlashCommandInfo,
 	SubagentInfo,
@@ -223,6 +224,45 @@ function sessionInfoToMeta(
 		createdAt: info.created.getTime(),
 		modifiedAt: info.modified.getTime(),
 	};
+}
+
+/** 模型请求用量汇总：最近一次请求 + 模型请求次数 + 用户消息数 + 上游是否提供缓存写统计 */
+function usageSummary(messages: readonly { role?: string; usage?: unknown }[]): {
+	lastRequest: SessionRequestUsage | null;
+	requestCount: number;
+	userTurns: number;
+	cacheWriteSupported: boolean;
+} {
+	let lastRequest: SessionRequestUsage | null = null;
+	let requestCount = 0;
+	let userTurns = 0;
+	let cacheWriteSupported = false;
+	for (let index = messages.length - 1; index >= 0; index -= 1) {
+		const message = messages[index];
+		if (message?.role === "user") {
+			userTurns += 1;
+			continue;
+		}
+		if (message?.role !== "assistant" && message?.role !== "toolResult") continue;
+		const usage = message.usage;
+		if (!usage || typeof usage !== "object") continue;
+		const value = usage as Record<string, unknown>;
+		requestCount += 1;
+		if (typeof value.cacheWrite === "number") cacheWriteSupported = true;
+		if (lastRequest) continue;
+		const num = (field: string) =>
+			typeof value[field] === "number" && Number.isFinite(value[field]) ? (value[field] as number) : 0;
+		const cost =
+			value.cost && typeof value.cost === "object" ? (value.cost as { total?: unknown }).total : undefined;
+		lastRequest = {
+			inputTokens: num("input"),
+			outputTokens: num("output"),
+			cacheReadTokens: num("cacheRead"),
+			cacheWriteTokens: num("cacheWrite"),
+			cost: typeof cost === "number" && Number.isFinite(cost) ? cost : 0,
+		};
+	}
+	return { lastRequest, requestCount, userTurns, cacheWriteSupported };
 }
 
 export interface PiBackendOptions {
@@ -3315,10 +3355,17 @@ export class PiBackend {
 	async getStats(sessionId: string): Promise<SessionStats> {
 		const entry = this.requireSession(sessionId);
 		const stats = entry.session.getSessionStats();
+		const summary = usageSummary(entry.session.messages);
 		return {
 			inputTokens: stats.tokens.input,
 			outputTokens: stats.tokens.output,
 			cost: stats.cost,
+			cacheReadTokens: stats.tokens.cacheRead,
+			cacheWriteTokens: stats.tokens.cacheWrite,
+			lastRequest: summary.lastRequest,
+			requestCount: summary.requestCount,
+			userTurns: summary.userTurns,
+			cacheWriteSupported: summary.cacheWriteSupported,
 		};
 	}
 

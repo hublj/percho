@@ -154,12 +154,34 @@ export interface SessionMeta {
 	archiveCleanupPending?: boolean;
 }
 
+/** 单次模型请求的用量（缓存命中率按最近一次请求计算） */
+export interface SessionRequestUsage {
+	inputTokens: number;
+	outputTokens: number;
+	cacheReadTokens: number;
+	cacheWriteTokens: number;
+	/** 本次请求费用（美元） */
+	cost: number;
+}
+
 export interface SessionStats {
 	/** 累计 token 用量 */
 	inputTokens: number;
 	outputTokens: number;
 	/** 累计费用（美元） */
 	cost: number;
+	/** 累计缓存读 token（命中缓存的部分） */
+	cacheReadTokens: number;
+	/** 累计缓存写 token */
+	cacheWriteTokens: number;
+	/** 最近一次模型请求的用量；无请求时为 null */
+	lastRequest: SessionRequestUsage | null;
+	/** 已发生的模型请求轮次（数带 usage 的消息） */
+	requestCount: number;
+	/** 用户发出的消息数（「你发了几次」；工具调用会让模型请求次数大于它） */
+	userTurns: number;
+	/** 上游是否提供 cacheWrite 统计（openai-compatible 等协议不回该字段） */
+	cacheWriteSupported: boolean;
 }
 
 /** 历史会话中的一次工具调用（渲染用） */
